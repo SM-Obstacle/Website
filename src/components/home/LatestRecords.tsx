@@ -18,6 +18,7 @@ import {
 } from "@/components/tables/Leaderboard";
 import { TableError, TableSkeleton } from "@/components/tables/TableStates";
 import Time from "@/components/Time";
+import { withNewRecord } from "@/lib/live-records";
 import { cn } from "@/lib/utils";
 
 const RECORDS_SUBSCRIPTION = gql(/* GraphQL */ `
@@ -82,9 +83,10 @@ export default function LatestRecords() {
   const variables = { first: LIMIT };
   const { data, loading, error } = useQuery(GET_RECORDS, { variables });
 
-  // Each new record the API announces goes on top of the cached list, pushing
-  // the oldest one out. Writing it to the cache re-renders the table through
-  // `useQuery`, so the subscription's own result isn't needed here.
+  // Each new record the API announces goes on top of the cached list, replacing
+  // the player's previous record on that map, or else pushing the oldest out.
+  // Writing it to the cache re-renders the table through `useQuery`, so the
+  // subscription's own result isn't needed here.
   useSubscription(RECORDS_SUBSCRIPTION, {
     ignoreResults: true,
     onData: ({ client, data: { data } }) => {
@@ -94,13 +96,14 @@ export default function LatestRecords() {
       client.cache.updateQuery({ query: GET_RECORDS, variables }, (prev) => {
         // Not loaded yet: the query's own answer will include it.
         if (!prev) return prev;
-        const nodes = prev.recordsConnection.nodes;
-        if (nodes.some((node) => node.id === record.id)) return prev;
         return {
           ...prev,
           recordsConnection: {
             ...prev.recordsConnection,
-            nodes: [record, ...nodes].slice(0, LIMIT),
+            nodes: withNewRecord(prev.recordsConnection.nodes, record).slice(
+              0,
+              LIMIT,
+            ),
           },
         };
       });
