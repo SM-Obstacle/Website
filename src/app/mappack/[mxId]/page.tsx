@@ -23,7 +23,7 @@ const GET_MAPPACK_LEADERBOARD = gql(/* GraphQL */ `
       mxAuthor
       mxCreatedAt
       mxName
-      ...MappackLb
+      nbMaps
     }
   }
 `);
@@ -108,7 +108,7 @@ export default async function MappackPage(props: PageProps<"/mappack/[mxId]">) {
             header={<SectionHeader title="Leaderboard" />}
           >
             <Suspense>
-              <MappackStandings mappack={mappack} />
+              <MappackStandings mappackId={mxId} />
             </Suspense>
           </Panel>
         </div>

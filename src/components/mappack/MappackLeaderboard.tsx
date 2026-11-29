@@ -18,13 +18,18 @@ import {
   WideOnlyCell,
   WideOnlyHead,
 } from "@/components/tables/Leaderboard";
-import { TableMessage } from "@/components/tables/TableStates";
+import PaginationControls from "@/components/tables/PaginationControls";
+import {
+  TableError,
+  TableMessage,
+  TableSkeleton,
+} from "@/components/tables/TableStates";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { selectableRowProps, useRowSelection } from "@/hooks/useRowSelection";
 
 const COLUMNS = 5;
 
-type MappackEntry = NonNullable<MappackLbFragment["leaderboard"]>[number];
+type MappackEntry = MappackLbFragment["leaderboardConnection"]["nodes"][number];
 
 /**
  * One player's standing.
@@ -81,63 +86,88 @@ const MappackRow = memo(function MappackRow({
  * Standings of a mappack — used both by event editions and by bare
  * ManiaExchange mappacks.
  *
+ * Shows one page of the leaderboard: the caller queries it with the cursor
+ * window read off the URL (`readPagination`), and the controls below move that
+ * window. While the next page loads, `mappack` is the page still on screen.
+ *
  * When `selectable` is set, rows become selectable: the chosen player goes in
  * the query string (so the view is shareable) and whoever shows their details —
  * a dialog, a side panel — reads them back from there.
  */
 export default function MappackLeaderboard({
   mappack,
+  loading = false,
+  error,
   selectable = false,
 }: {
   mappack: MappackLbFragment | null | undefined;
+  loading?: boolean;
+  error?: { message: string } | null;
   selectable?: boolean;
 }) {
   const selection = useRowSelection("player");
 
-  const leaderboard = mappack?.leaderboard ?? [];
+  const connection = mappack?.leaderboardConnection;
+  // `undefined` is still loading; `null` is a mappack that isn't there, which
+  // has nobody to rank.
+  const leaderboard = mappack === null ? [] : connection?.nodes;
 
   return (
-    <SubPanel className="min-h-0 flex-1">
-      <ScrollArea className="min-h-0 flex-1">
-        <Leaderboard>
-          <LeaderboardHeader>
-            <LeaderboardRow>
-              <LeaderboardHead className="w-[10%] text-center">
-                #
-              </LeaderboardHead>
-              <LeaderboardHead>Player</LeaderboardHead>
-              <LeaderboardHead className="w-20 text-right md:w-[15%]">
-                <span className="hidden xl:inline">Rank </span>Average
-              </LeaderboardHead>
-              <LeaderboardHead className="w-20 text-right md:w-[15%]">
-                <span className="hidden xl:inline">Maps </span>Finished
-              </LeaderboardHead>
-              <WideOnlyHead className="w-[15%] text-right">
-                Worst<span className="hidden xl:inline"> Rank</span>
-              </WideOnlyHead>
-            </LeaderboardRow>
-          </LeaderboardHeader>
+    <>
+      <SubPanel className="min-h-0 flex-1">
+        <ScrollArea className="min-h-0 flex-1">
+          <Leaderboard>
+            <LeaderboardHeader>
+              <LeaderboardRow>
+                <LeaderboardHead className="w-[10%] text-center">
+                  #
+                </LeaderboardHead>
+                <LeaderboardHead>Player</LeaderboardHead>
+                <LeaderboardHead className="w-20 text-right md:w-[15%]">
+                  <span className="hidden xl:inline">Rank </span>Average
+                </LeaderboardHead>
+                <LeaderboardHead className="w-20 text-right md:w-[15%]">
+                  <span className="hidden xl:inline">Maps </span>Finished
+                </LeaderboardHead>
+                <WideOnlyHead className="w-[15%] text-right">
+                  Worst<span className="hidden xl:inline"> Rank</span>
+                </WideOnlyHead>
+              </LeaderboardRow>
+            </LeaderboardHeader>
 
-          {leaderboard.length === 0 ? (
-            <TableMessage columns={COLUMNS} wideOnly={1}>
-              Nobody has played this mappack yet.
-            </TableMessage>
-          ) : (
-            <LeaderboardBody>
-              {leaderboard.map((entry) => (
-                <MappackRow
-                  key={entry.player.login}
-                  entry={entry}
-                  nbMaps={mappack?.nbMaps}
-                  selectable={selectable}
-                  selected={entry.player.login === selection.selected}
-                  select={selection.select}
-                />
-              ))}
-            </LeaderboardBody>
-          )}
-        </Leaderboard>
-      </ScrollArea>
-    </SubPanel>
+            {error ? (
+              <TableError
+                columns={COLUMNS}
+                wideOnly={1}
+                message={error.message}
+              />
+            ) : !leaderboard ? (
+              <TableSkeleton columns={COLUMNS} wideOnly={1} />
+            ) : leaderboard.length === 0 ? (
+              <TableMessage columns={COLUMNS} wideOnly={1}>
+                Nobody has played this mappack yet.
+              </TableMessage>
+            ) : (
+              <LeaderboardBody className={loading ? "opacity-60" : undefined}>
+                {leaderboard.map((entry) => (
+                  <MappackRow
+                    key={entry.player.login}
+                    entry={entry}
+                    nbMaps={mappack?.nbMaps}
+                    selectable={selectable}
+                    selected={entry.player.login === selection.selected}
+                    select={selection.select}
+                  />
+                ))}
+              </LeaderboardBody>
+            )}
+          </Leaderboard>
+        </ScrollArea>
+      </SubPanel>
+
+      <SubPanel className="shrink-0">
+        <PaginationControls pageInfo={connection?.pageInfo} disabled={loading} />
+      </SubPanel>
+    </>
   );
 }
