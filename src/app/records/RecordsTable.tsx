@@ -39,6 +39,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { selectableRowProps, useRowSelection } from "@/hooks/useRowSelection";
 import { useUrlParams } from "@/hooks/useUrlParams";
 import { buildRecordsFilter, readRankFilterScope } from "@/lib/filters";
+import { withNewRecord } from "@/lib/live-records";
 import { readPagination } from "@/lib/pagination";
 import { readSort } from "@/lib/sort";
 
@@ -238,7 +239,8 @@ export default function RecordsTable() {
     !pagination.before &&
     sort.sort?.order !== SortOrder.Descending;
 
-  // Each new record goes on top of the cached page. The bottom row stays: the
+  // Each new record goes on top of the cached page, replacing the player's
+  // previous record on that map. Otherwise the bottom row stays: the
   // next-page cursor points past it, so trimming it would hide it from page 2.
   useSubscription(RECORDS_SUBSCRIPTION, {
     skip: !live,
@@ -250,13 +252,11 @@ export default function RecordsTable() {
       client.cache.updateQuery({ query: GET_RECORDS, variables }, (prev) => {
         // Not loaded yet: the query's own answer will include it.
         if (!prev?.recordsConnection) return prev;
-        const nodes = prev.recordsConnection.nodes;
-        if (nodes.some((node) => node.id === record.id)) return prev;
         return {
           ...prev,
           recordsConnection: {
             ...prev.recordsConnection,
-            nodes: [record, ...nodes],
+            nodes: withNewRecord(prev.recordsConnection.nodes, record),
           },
         };
       });
