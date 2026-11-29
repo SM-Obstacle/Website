@@ -18,6 +18,8 @@ export const RECORD_FILTER_KEYS = [
   "afterDate",
   "timeGt",
   "timeLt",
+  "rankGt",
+  "rankLt",
 ] as const;
 
 export const RECORDS_FILTER_KEYS = [
@@ -104,6 +106,8 @@ export function buildRecordsFilter(
     afterDate: text(params, "afterDate"),
     timeGt: number(params, "timeGt"),
     timeLt: number(params, "timeLt"),
+    rankGt: number(params, "rankGt"),
+    rankLt: number(params, "rankLt"),
   });
 }
 

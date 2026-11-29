@@ -21,9 +21,20 @@ import DurationField from "./DurationField";
 export type FilterField = {
   name: string;
   label: string;
-  type: "text" | "date" | "duration";
+  type: "text" | "date" | "duration" | "number";
   placeholder?: string;
+  /** Smallest value a `number` field accepts. */
+  min?: number;
 };
+
+/**
+ * What a `number` field keeps of what was typed: a whole number no smaller
+ * than its `min`, or nothing.
+ */
+function integerValue(raw: string, min = 0): string {
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isNaN(parsed) || parsed < min ? "" : String(parsed);
+}
 
 /**
  * Text fields carry a companion `<name>Exact` param, holding whether the value
@@ -218,6 +229,26 @@ const FilterForm = memo(function FilterForm({
                           id={field.name}
                           value={values[field.name]}
                           onChange={(value) => setValue(field.name, value)}
+                        />
+                      )}
+
+                      {field.type === "number" && (
+                        <Input
+                          id={field.name}
+                          name={field.name}
+                          type="number"
+                          inputMode="numeric"
+                          min={field.min}
+                          step={1}
+                          placeholder={field.placeholder}
+                          className="rounded-full"
+                          value={values[field.name]}
+                          onChange={(e) =>
+                            setValue(
+                              field.name,
+                              integerValue(e.target.value, field.min),
+                            )
+                          }
                         />
                       )}
 
