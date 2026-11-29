@@ -25,7 +25,24 @@ export type FilterField = {
   placeholder?: string;
   /** Smallest value a `number` field accepts. */
   min?: number;
+  /**
+   * Text fields of which at least one must be filled in with "Exact match"
+   * for this field to apply. Until then it is disabled, and left out of what
+   * is applied.
+   */
+  requiresExact?: readonly string[];
+  /** Shown under the field while `requiresExact` keeps it disabled. */
+  disabledHint?: string;
 };
+
+function isEnabled(field: FilterField, values: Record<string, string>) {
+  return (
+    !field.requiresExact ||
+    field.requiresExact.some(
+      (name) => values[name]?.trim() && values[exactKey(name)] === "1",
+    )
+  );
+}
 
 /**
  * What a `number` field keeps of what was typed: a whole number no smaller
@@ -104,7 +121,9 @@ const FilterForm = memo(function FilterForm({
 
   const activeCount = groups
     .flatMap((group) => group.fields)
-    .filter((field) => values[field.name] !== "").length;
+    .filter(
+      (field) => values[field.name] !== "" && isEnabled(field, values),
+    ).length;
 
   const setValue = (name: string, value: string) =>
     setValues((current) => ({ ...current, [name]: value }));
@@ -120,6 +139,8 @@ const FilterForm = memo(function FilterForm({
     for (const group of groups) {
       for (const field of group.fields) {
         if (values[field.name] === "") applied[exactKey(field.name)] = "";
+        // Nor should a value its field can't apply without another one.
+        if (!isEnabled(field, values)) applied[field.name] = "";
       }
     }
     // A new filter invalidates the cursor we were paging from.
@@ -192,9 +213,17 @@ const FilterForm = memo(function FilterForm({
                 <h3 className="m-0 px-2 text-base font-bold">{group.title}</h3>
 
                 <div className="space-y-3 p-1">
-                  {group.fields.map((field) => (
+                  {group.fields.map((field) => {
+                    const enabled = isEnabled(field, values);
+                    const hintId = `${field.name}-hint`;
+                    return (
                     <div key={field.name} className="flex flex-col gap-1">
-                      <Label htmlFor={field.name}>{field.label}</Label>
+                      <Label
+                        htmlFor={field.name}
+                        className={cn(!enabled && "opacity-50")}
+                      >
+                        {field.label}
+                      </Label>
 
                       {field.type === "text" && (
                         <>
@@ -242,6 +271,10 @@ const FilterForm = memo(function FilterForm({
                           step={1}
                           placeholder={field.placeholder}
                           className="rounded-full"
+                          disabled={!enabled}
+                          aria-describedby={
+                            !enabled && field.disabledHint ? hintId : undefined
+                          }
                           value={values[field.name]}
                           onChange={(e) =>
                             setValue(
@@ -259,8 +292,18 @@ const FilterForm = memo(function FilterForm({
                           onChange={(value) => setValue(field.name, value)}
                         />
                       )}
+
+                      {!enabled && field.disabledHint && (
+                        <p
+                          id={hintId}
+                          className="m-0 px-2 text-xs text-muted-foreground"
+                        >
+                          {field.disabledHint}
+                        </p>
+                      )}
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </SubPanel>
             ))}

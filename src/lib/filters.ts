@@ -89,9 +89,44 @@ export function buildMapsFilter(
   });
 }
 
+/**
+ * The text fields that, matched exactly, name the one player or map the rank
+ * filters need. The API only filters by rank within the records of a player or
+ * of a map: across every record it would have to look up the rank of each.
+ */
+export const RANK_FILTER_SCOPE_KEYS = ["playerLogin", "mapUid"] as const;
+
+export type RankFilterScope =
+  | { kind: "player"; login: string }
+  | { kind: "map"; gameId: string };
+
+/**
+ * The player or map whose records the rank filters can apply to, if the
+ * filters name one exactly. A map wins over a player: its ranks are turned
+ * into a time condition, where a player's records have to be scanned.
+ */
+export function readRankFilterScope(
+  params: ReadableParams,
+): RankFilterScope | undefined {
+  const exact = (key: (typeof RANK_FILTER_SCOPE_KEYS)[number]) => {
+    const filter = string(params, key);
+    return filter?.exact ? filter.value : undefined;
+  };
+  const gameId = exact("mapUid");
+  if (gameId !== undefined) return { kind: "map", gameId };
+  const login = exact("playerLogin");
+  if (login !== undefined) return { kind: "player", login };
+  return undefined;
+}
+
+/**
+ * Rank bounds are left out without a player or map to apply them to, as the
+ * API would reject them; a URL can still carry them from before.
+ */
 export function buildRecordsFilter(
   params: ReadableParams,
 ): RecordsFilter | undefined {
+  const ranked = readRankFilterScope(params) !== undefined;
   return orUndefined({
     player: buildPlayersFilter(params),
     map: orUndefined({
@@ -106,8 +141,8 @@ export function buildRecordsFilter(
     afterDate: text(params, "afterDate"),
     timeGt: number(params, "timeGt"),
     timeLt: number(params, "timeLt"),
-    rankGt: number(params, "rankGt"),
-    rankLt: number(params, "rankLt"),
+    rankGt: ranked ? number(params, "rankGt") : undefined,
+    rankLt: ranked ? number(params, "rankLt") : undefined,
   });
 }
 
