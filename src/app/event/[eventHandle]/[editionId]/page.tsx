@@ -9,9 +9,9 @@ import { Panel } from "@/components/layout/Panel";
 import PageTitle from "@/components/layout/PageTitle";
 import SectionHeader from "@/components/layout/SectionHeader";
 import WithDetailAside from "@/components/layout/WithDetailAside";
-import MappackLeaderboard from "@/components/mappack/MappackLeaderboard";
 import { parse, toPlainText } from "@/lib/mpformat/mpformat";
 import EventHeader from "./EventHeader";
+import EventLeaderboard from "./EventLeaderboard";
 import EventPlayerAside from "./EventPlayerAside";
 import Link from "next/link";
 import LoadErrorPanel from "@/components/layout/LoadErrorPanel";
@@ -35,7 +35,8 @@ const GET_CAMPAIGN_LEADERBOARD = gql(/* GraphQL */ `
           name
         }
         mappack {
-          ...MappackLb
+          nextUpdateIn
+          nbMaps
         }
       }
     }
@@ -123,7 +124,7 @@ export default async function EventEditionPage(
             header={<SectionHeader title="Leaderboard" />}
           >
             <Suspense>
-              <MappackLeaderboard mappack={edition.mappack} selectable />
+              <EventLeaderboard eventHandle={eventHandle} editionId={editionId} />
             </Suspense>
           </Panel>
         </div>

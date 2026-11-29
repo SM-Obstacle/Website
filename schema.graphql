@@ -188,7 +188,28 @@ type Mappack {
 	mxAuthor: String
 	mxCreatedAt: NaiveDateTime
 	mxName: String
-	leaderboard(limit: Int): [MappackPlayer!]!
+	leaderboard(limit: Int): [MappackPlayer!]! @deprecated(reason: "Use `leaderboardConnection` instead, which is paginated")
+	"""
+	The players of the latest leaderboard of the mappack, ordered by rank.
+	"""
+	leaderboardConnection(
+		"""
+		Cursor to fetch players after (for forward pagination)
+		"""
+		after: String,
+		"""
+		Cursor to fetch players before (for backward pagination)
+		"""
+		before: String,
+		"""
+		Number of players to fetch (default: 50, max: 100)
+		"""
+		first: Int,
+		"""
+		Number of players to fetch from the end (for backward pagination)
+		"""
+		last: Int
+	): MappackPlayerConnection!
 	player(login: String!): MappackPlayer!
 	nextUpdateIn: Int
 }
@@ -206,6 +227,35 @@ type MappackPlayer {
 	rankAvg: Float!
 	mapFinished: Int!
 	worstRank: Int!
+}
+
+type MappackPlayerConnection {
+	"""
+	Information to aid in pagination.
+	"""
+	pageInfo: PageInfo!
+	"""
+	A list of edges.
+	"""
+	edges: [MappackPlayerEdge!]!
+	"""
+	A list of nodes.
+	"""
+	nodes: [MappackPlayer!]!
+}
+
+"""
+An edge in a connection.
+"""
+type MappackPlayerEdge {
+	"""
+	The item at the end of the edge
+	"""
+	node: MappackPlayer!
+	"""
+	A cursor for use in pagination
+	"""
+	cursor: String!
 }
 
 """
@@ -592,6 +642,10 @@ enum UnorderedRecordSortableField {
 	DATE
 }
 
+"""
+Marks an element of a GraphQL schema as no longer supported.
+"""
+directive @deprecated(reason: String = "No longer supported") on FIELD_DEFINITION | ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION | ENUM_VALUE
 """
 Directs the executor to include this field or fragment only when the `if` argument is true.
 """

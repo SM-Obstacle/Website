@@ -1,18 +1,35 @@
 import { gql } from "@/app/__generated__";
 
+/**
+ * One page of a mappack's standings. The query spreading it declares the
+ * cursor variables (`$first`, `$last`, `$before`, `$after`), read off the URL
+ * with `readPagination`.
+ */
 export const MAPPACK_LB_FRAGMENT = gql(/* GraphQL */ `
   fragment MappackLb on Mappack {
-    nextUpdateIn
     nbMaps
-    leaderboard {
-      rank
-      player {
-        login
-        name
+    leaderboardConnection(
+      first: $first
+      last: $last
+      before: $before
+      after: $after
+    ) {
+      pageInfo {
+        hasPreviousPage
+        hasNextPage
+        startCursor
+        endCursor
       }
-      rankAvg
-      mapFinished
-      worstRank
+      nodes {
+        rank
+        player {
+          login
+          name
+        }
+        rankAvg
+        mapFinished
+        worstRank
+      }
     }
   }
 `);
