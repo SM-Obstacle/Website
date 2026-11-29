@@ -32,6 +32,8 @@ const FILTER_GROUPS: FilterGroup[] = [
       { name: "beforeDate", label: "Before date", type: "date" },
       { name: "timeGt", label: "Time greater than", type: "duration" },
       { name: "timeLt", label: "Time lower than", type: "duration" },
+      { name: "rankGt", label: "Rank greater than", type: "number", min: 1 },
+      { name: "rankLt", label: "Rank lower than", type: "number", min: 1 },
     ],
   },
 ];

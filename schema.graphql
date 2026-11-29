@@ -531,6 +531,14 @@ input RecordsFilter {
 	Filter records with time less than this value (in milliseconds)
 	"""
 	timeLt: Int
+	"""
+	Filter records with a rank strictly greater than this value.
+	"""
+	rankGt: Int
+	"""
+	Filter records with a rank strictly less than this value.
+	"""
+	rankLt: Int
 }
 
 type RelatedEdition {
