@@ -10,7 +10,16 @@ import type { InMemoryCacheConfig } from "@apollo/client";
  * a single `EventEdition:2` entry, so every event renders whichever one was
  * written first. Editions are always read through their parent event, so there
  * is nothing to gain from normalising them: keep them inline.
+ *
+ * `Event` and `Mappack` have no id either, so they are inline too. An inline
+ * object is replaced wholesale by the next query that writes the same field,
+ * which drops whatever another query had put in it: a page of the leaderboard
+ * would wipe the selected player's details and the details' refetch would wipe
+ * the leaderboard back, each query going back to loading in turn. `merge: true`
+ * folds what each query brings into the object already there instead.
  */
 export const typePolicies: InMemoryCacheConfig["typePolicies"] = {
-  EventEdition: { keyFields: false },
+  Event: { merge: true },
+  EventEdition: { keyFields: false, merge: true },
+  Mappack: { merge: true },
 };
