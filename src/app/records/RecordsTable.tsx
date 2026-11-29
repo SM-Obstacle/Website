@@ -5,7 +5,8 @@ import { memo } from "react";
 
 import { gql } from "@/app/__generated__";
 import {
-  type GetRecordsConnectionQuery,
+  MapRecordSortableField,
+  type RecordsTableConnectionFragment,
   SortOrder,
 } from "@/app/__generated__/graphql";
 import FormattedDate from "@/components/FormattedDate";
@@ -37,10 +38,36 @@ import Time from "@/components/Time";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { selectableRowProps, useRowSelection } from "@/hooks/useRowSelection";
 import { useUrlParams } from "@/hooks/useUrlParams";
-import { buildRecordsFilter } from "@/lib/filters";
+import { buildRecordsFilter, readRankFilterScope } from "@/lib/filters";
 import { readPagination } from "@/lib/pagination";
 import { readSort } from "@/lib/sort";
 
+gql(/* GraphQL */ `
+  fragment RecordsTableConnection on RankedRecordConnection {
+    pageInfo {
+      hasPreviousPage
+      hasNextPage
+      startCursor
+      endCursor
+    }
+    nodes {
+      player {
+        login
+        name
+      }
+      map {
+        id
+        gameId
+        name
+      }
+      ...RecordBase
+    }
+  }
+`);
+
+// Rank filters only work on the records of one player or one map, so when the
+// filters name one exactly, its own connection is read instead of the
+// site-wide one.
 const GET_RECORDS = gql(/* GraphQL */ `
   query GetRecordsConnection(
     $first: Int
@@ -49,6 +76,12 @@ const GET_RECORDS = gql(/* GraphQL */ `
     $after: String
     $filter: RecordsFilter
     $sort: UnorderedRecordSort
+    $siteWide: Boolean!
+    $byPlayer: Boolean!
+    $login: String! = ""
+    $byMap: Boolean!
+    $gameId: String! = ""
+    $mapSort: MapRecordSort
   ) {
     recordsConnection(
       first: $first
@@ -57,24 +90,33 @@ const GET_RECORDS = gql(/* GraphQL */ `
       after: $after
       filter: $filter
       sort: $sort
-    ) {
-      pageInfo {
-        hasPreviousPage
-        hasNextPage
-        startCursor
-        endCursor
+    ) @include(if: $siteWide) {
+      ...RecordsTableConnection
+    }
+    player(login: $login) @include(if: $byPlayer) {
+      id
+      recordsConnection(
+        first: $first
+        last: $last
+        before: $before
+        after: $after
+        filter: $filter
+        sort: $sort
+      ) {
+        ...RecordsTableConnection
       }
-      nodes {
-        player {
-          login
-          name
-        }
-        map {
-          id
-          gameId
-          name
-        }
-        ...RecordBase
+    }
+    map(gameId: $gameId) @include(if: $byMap) {
+      id
+      recordsConnection(
+        first: $first
+        last: $last
+        before: $before
+        after: $after
+        filter: $filter
+        sort: $mapSort
+      ) {
+        ...RecordsTableConnection
       }
     }
   }
@@ -99,9 +141,7 @@ const RECORDS_SUBSCRIPTION = gql(/* GraphQL */ `
 
 const COLUMNS = 5;
 
-type RecordRowData = NonNullable<
-  GetRecordsConnectionQuery["recordsConnection"]
->["nodes"][number];
+type RecordRowData = RecordsTableConnectionFragment["nodes"][number];
 
 /**
  * One row of the list.
@@ -159,7 +199,33 @@ export default function RecordsTable() {
 
   const filter = buildRecordsFilter(searchParams);
   const pagination = readPagination(searchParams);
-  const variables = { filter, ...pagination, ...sort };
+  // Only worth leaving the site-wide list for when there's a rank to filter by.
+  const scope =
+    filter?.rankGt !== undefined || filter?.rankLt !== undefined
+      ? readRankFilterScope(searchParams)
+      : undefined;
+  const variables = {
+    filter,
+    ...pagination,
+    ...sort,
+    siteWide: scope === undefined,
+    byPlayer: scope?.kind === "player",
+    login: scope?.kind === "player" ? scope.login : undefined,
+    byMap: scope?.kind === "map",
+    gameId: scope?.kind === "map" ? scope.gameId : undefined,
+    // A map's records take the API's order as it reads, where the site-wide
+    // list shows the newest first unless asked otherwise.
+    mapSort:
+      scope?.kind === "map"
+        ? {
+            field: MapRecordSortableField.Date,
+            order:
+              sort.sort?.order === SortOrder.Descending
+                ? SortOrder.Ascending
+                : SortOrder.Descending,
+          }
+        : undefined,
+  };
   const { data, previousData, loading, error } = useQuery(GET_RECORDS, {
     variables,
   });
@@ -197,7 +263,11 @@ export default function RecordsTable() {
     },
   });
 
-  const connection = (data ?? previousData)?.recordsConnection;
+  const result = data ?? previousData;
+  const connection =
+    result?.recordsConnection ??
+    result?.player?.recordsConnection ??
+    result?.map?.recordsConnection;
   const records = connection?.nodes;
 
   return (

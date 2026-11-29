@@ -7,6 +7,14 @@ import ListPage from "@/components/layout/ListPage";
 import PageShell from "@/components/layout/PageShell";
 import PageTitle from "@/components/layout/PageTitle";
 import WithRecordAside from "@/components/records/WithRecordAside";
+import { RANK_FILTER_SCOPE_KEYS } from "@/lib/filters";
+
+const RANK_FIELD = {
+  type: "number",
+  min: 1,
+  requiresExact: RANK_FILTER_SCOPE_KEYS,
+  disabledHint: "Needs an exact player login or map UID.",
+} as const;
 
 const FILTER_GROUPS: FilterGroup[] = [
   {
@@ -32,8 +40,8 @@ const FILTER_GROUPS: FilterGroup[] = [
       { name: "beforeDate", label: "Before date", type: "date" },
       { name: "timeGt", label: "Time greater than", type: "duration" },
       { name: "timeLt", label: "Time lower than", type: "duration" },
-      { name: "rankGt", label: "Rank greater than", type: "number", min: 1 },
-      { name: "rankLt", label: "Rank lower than", type: "number", min: 1 },
+      { name: "rankGt", label: "Rank greater than", ...RANK_FIELD },
+      { name: "rankLt", label: "Rank lower than", ...RANK_FIELD },
     ],
   },
 ];
