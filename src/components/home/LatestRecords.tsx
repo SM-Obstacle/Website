@@ -68,6 +68,9 @@ const GET_RECORDS = gql(/* GraphQL */ `
 
 const COLUMNS = 5;
 
+/** How many records the table shows. */
+const LIMIT = 5;
+
 /** Colours the top three ranks like the podium medals. */
 const PODIUM: Record<number, string> = {
   1: "text-medal-gold",
@@ -76,8 +79,32 @@ const PODIUM: Record<number, string> = {
 };
 
 export default function LatestRecords() {
-  const { data, loading, error } = useQuery(GET_RECORDS, {
-    variables: { first: 5 },
+  const variables = { first: LIMIT };
+  const { data, loading, error } = useQuery(GET_RECORDS, { variables });
+
+  // Each new record the API announces goes on top of the cached list, pushing
+  // the oldest one out. Writing it to the cache re-renders the table through
+  // `useQuery`, so the subscription's own result isn't needed here.
+  useSubscription(RECORDS_SUBSCRIPTION, {
+    ignoreResults: true,
+    onData: ({ client, data: { data } }) => {
+      const record = data?.latestRecords;
+      if (!record) return;
+
+      client.cache.updateQuery({ query: GET_RECORDS, variables }, (prev) => {
+        // Not loaded yet: the query's own answer will include it.
+        if (!prev) return prev;
+        const nodes = prev.recordsConnection.nodes;
+        if (nodes.some((node) => node.id === record.id)) return prev;
+        return {
+          ...prev,
+          recordsConnection: {
+            ...prev.recordsConnection,
+            nodes: [record, ...nodes].slice(0, LIMIT),
+          },
+        };
+      });
+    },
   });
 
   const records = data?.recordsConnection.nodes;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@apollo/client/react";
+import { useQuery, useSubscription } from "@apollo/client/react";
 import { memo } from "react";
 
 import { gql } from "@/app/__generated__";
@@ -80,6 +80,23 @@ const GET_RECORDS = gql(/* GraphQL */ `
   }
 `);
 
+const RECORDS_SUBSCRIPTION = gql(/* GraphQL */ `
+  subscription RecordsTableLatest {
+    latestRecords {
+      player {
+        login
+        name
+      }
+      map {
+        id
+        gameId
+        name
+      }
+      ...RecordBase
+    }
+  }
+`);
+
 const COLUMNS = 5;
 
 type RecordRowData = NonNullable<
@@ -140,11 +157,43 @@ export default function RecordsTable() {
 
   const sort = readSort(searchParams, "unorderedRecords");
 
+  const filter = buildRecordsFilter(searchParams);
+  const pagination = readPagination(searchParams);
+  const variables = { filter, ...pagination, ...sort };
   const { data, previousData, loading, error } = useQuery(GET_RECORDS, {
-    variables: {
-      filter: buildRecordsFilter(searchParams),
-      ...readPagination(searchParams),
-      ...sort,
+    variables,
+  });
+
+  // New records only belong at the top of the first page, newest first, with
+  // nothing filtered out. Elsewhere they'd need the API to say where they go.
+  const live =
+    !filter &&
+    !pagination.after &&
+    !pagination.before &&
+    sort.sort?.order !== SortOrder.Descending;
+
+  // Each new record goes on top of the cached page. The bottom row stays: the
+  // next-page cursor points past it, so trimming it would hide it from page 2.
+  useSubscription(RECORDS_SUBSCRIPTION, {
+    skip: !live,
+    ignoreResults: true,
+    onData: ({ client, data: { data } }) => {
+      const record = data?.latestRecords;
+      if (!record) return;
+
+      client.cache.updateQuery({ query: GET_RECORDS, variables }, (prev) => {
+        // Not loaded yet: the query's own answer will include it.
+        if (!prev?.recordsConnection) return prev;
+        const nodes = prev.recordsConnection.nodes;
+        if (nodes.some((node) => node.id === record.id)) return prev;
+        return {
+          ...prev,
+          recordsConnection: {
+            ...prev.recordsConnection,
+            nodes: [record, ...nodes],
+          },
+        };
+      });
     },
   });
 
