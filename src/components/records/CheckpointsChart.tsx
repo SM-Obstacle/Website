@@ -71,7 +71,7 @@ function inSeriesOrder<T extends { dataKey?: unknown }>(
 }
 
 /** Short enough to fit an axis tick: the full `formatTime` never is. */
-function formatAxisTime(time: number): string {
+export function formatAxisTime(time: number): string {
   const sign = time < 0 ? "-" : "";
   const seconds = Math.abs(time) / 1000;
   if (seconds < 60) {

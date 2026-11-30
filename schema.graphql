@@ -1,3 +1,36 @@
+type BestTimeHistoryEntry {
+	"""
+	The ID of the record.
+	"""
+	id: Int!
+	"""
+	The player who made the record.
+	"""
+	player: Player!
+	"""
+	The time of the record, in milliseconds.
+	"""
+	time: Int!
+	"""
+	The best time of the map just before this record, in milliseconds.
+	
+	This is null for the first record of the map.
+	"""
+	previousTime: Int
+	respawnCount: Int!
+	"""
+	The date of the record, which is when it became the best time of the map.
+	"""
+	recordDate: DateTime!
+	"""
+	The date when this record stopped being the best time of the map.
+	
+	This is null for the current best time.
+	"""
+	beatenDate: DateTime
+	flags: Int!
+}
+
 type CheckpointTime {
 	cpNum: Int!
 	time: Int!
@@ -48,6 +81,13 @@ type EventEditionMap {
 	recordsAmount: Int!
 	linkToOriginal: Boolean!
 	originalMap: Map
+	"""
+	The history of the best time of the map in this edition: every event record that beat the
+	R1 of the edition at the moment it was made.
+	
+	The entries are sorted by date, oldest first unless `order` is `DESCENDING`.
+	"""
+	bestTimeHistory(order: SortOrder): [BestTimeHistoryEntry!]!
 	records(rankSortBy: SortState, dateSortBy: SortState): [RankedRecord!]!
 	recordsConnection(
 		"""
@@ -118,6 +158,13 @@ type Map {
 	relatedEventEditions: [RelatedEdition!]!
 	averageCpsTimes: [CheckpointTime!]!
 	averageRating: [PlayerRating!]!
+	"""
+	The history of the best time of the map: every record that beat the R1 at the moment it
+	was made.
+	
+	The entries are sorted by date, oldest first unless `order` is `DESCENDING`.
+	"""
+	bestTimeHistory(order: SortOrder): [BestTimeHistoryEntry!]!
 	records(rankSortBy: SortState, dateSortBy: SortState): [RankedRecord!]!
 	recordsConnection(
 		"""

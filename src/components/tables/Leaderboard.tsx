@@ -57,9 +57,10 @@ export function LeaderboardRow({
       className={cn(
         "border-0 hover:bg-transparent",
         "[&>td]:transition-colors [&>td]:first:rounded-s-md [&>td]:last:rounded-e-md",
-        // Below `md` the trailing wide-only column is gone, so the cell before
-        // it is the one that ends the row and has to round it off.
-        "[&>:has(+[data-wide-only]:last-child)]:rounded-e-md md:[&>:has(+[data-wide-only]:last-child)]:rounded-e-none",
+        // Below `md` the trailing wide-only columns are gone, so the cell
+        // before them — the last one with only wide-only cells after it — is
+        // the one that ends the row and has to round it off.
+        "[&>:not([data-wide-only]):has(+[data-wide-only]):not(:has(~:not([data-wide-only])))]:rounded-e-md md:[&>:not([data-wide-only]):has(+[data-wide-only]):not(:has(~:not([data-wide-only])))]:rounded-e-none",
         "even:[&>td]:bg-muted hover:[&>td]:bg-accent",
         className,
       )}
