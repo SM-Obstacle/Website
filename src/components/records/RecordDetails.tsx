@@ -14,12 +14,14 @@ import Time from "@/components/Time";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MAX_COMPARED, useRecordComparison } from "@/hooks/useRecordComparison";
+import { formatDate } from "@/lib/date";
 import { parse, toPlainText } from "@/lib/mpformat/mpformat";
 import CheckpointsChart, {
   type ComparedSeries,
   formatGap,
 } from "./CheckpointsChart";
 import RecordFlags from "./RecordFlags";
+import RecordHistory from "./RecordHistory";
 
 const GET_RECORD = gql(/* GraphQL */ `
   query GetRecord($recordId: Int!) {
@@ -174,6 +176,17 @@ export function RecordMapName({ record }: { record?: SelectedRecord }) {
   );
 }
 
+/**
+ * What names a compared record. One of the player's own runs, picked from the
+ * run history, goes by its date: the name would be the same as the record's.
+ */
+function comparedLabel(record: SelectedRecord, other: SelectedRecord) {
+  const name = toPlainText(parse(other.player.name));
+  return other.player.login === record.player.login
+    ? `${name} (${formatDate(other.recordDate)})`
+    : name;
+}
+
 function StatSkeleton() {
   return (
     <div className="flex flex-col items-center gap-1.5">
@@ -267,7 +280,7 @@ export default function RecordDetails({
             compared={comparison.records.map(
               ({ record: other, color }): ComparedSeries => ({
                 key: `record-${other.id}`,
-                label: toPlainText(parse(other.player.name)),
+                label: comparedLabel(record, other),
                 color,
                 cpsTimes: other.cpsTimes,
               }),
@@ -279,6 +292,9 @@ export default function RecordDetails({
           <Skeleton className="h-64 w-full" />
         </SubPanel>
       )}
+
+      {/* Keyed on the record so the pages fetched for another one are dropped. */}
+      {record && <RecordHistory key={record.id} record={record} />}
     </>
   );
 }
@@ -287,10 +303,13 @@ function ComparisonRow({
   record,
   color,
   gap,
+  run = false,
   onRemove,
 }: {
   record: SelectedRecord;
   color: string;
+  /** One of the selected record's player's own runs: dated to tell them apart. */
+  run?: boolean;
   /** Against the selected record; none for that record itself. */
   gap?: number;
   onRemove?: () => void;
@@ -305,6 +324,11 @@ function ComparisonRow({
         <MPFormatLink path={`/player/${record.player.login}`}>
           {record.player.name}
         </MPFormatLink>
+        {run && (
+          <span className="ms-1.5 text-xs text-muted-foreground">
+            <FormattedDate onlyDate>{record.recordDate}</FormattedDate>
+          </span>
+        )}
       </span>
       <code className="shrink-0 font-bold text-time italic">
         <Time>{record.time}</Time>
@@ -384,6 +408,7 @@ function RecordComparison({
             record={other}
             color={color}
             gap={other.time - record.time}
+            run={other.player.login === record.player.login}
             onRemove={() => onRemove(String(other.id))}
           />
         ))}
