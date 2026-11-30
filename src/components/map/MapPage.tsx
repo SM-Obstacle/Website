@@ -2,13 +2,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import type { MapInfoFragment } from "@/app/__generated__/graphql";
-import { Panel } from "@/components/layout/Panel";
 import PageShell from "@/components/layout/PageShell";
 import PageTitle from "@/components/layout/PageTitle";
-import SectionHeader from "@/components/layout/SectionHeader";
 import WithRecordAside from "@/components/records/WithRecordAside";
 import MapInfo, { type MapEventContext } from "./MapInfo";
-import MapLeaderboard from "./MapLeaderboard";
+import MapRecordsPanel from "./MapRecordsPanel";
 
 /**
  * A map, its leaderboard, and the details of whichever record is picked.
@@ -48,16 +46,13 @@ export default function MapPage({
         <div className="flex h-full min-h-0 w-full flex-col gap-2 [--profile-picture-size:56px] sm:[--profile-picture-size:75px] lg:[--profile-picture-size:100px]">
           <MapInfo map={map} recordsAmount={recordsAmount} event={event} />
 
-          <Panel
-            className="flex min-h-0 flex-1 flex-col"
-            header={
-              <SectionHeader title="Leaderboard" href={allRecordsHref} />
-            }
-          >
-            <Suspense>
-              <MapLeaderboard gameId={map.gameId} event={event} />
-            </Suspense>
-          </Panel>
+          <Suspense>
+            <MapRecordsPanel
+              gameId={map.gameId}
+              event={event}
+              allRecordsHref={allRecordsHref}
+            />
+          </Suspense>
         </div>
       </WithRecordAside>
     </PageShell>
