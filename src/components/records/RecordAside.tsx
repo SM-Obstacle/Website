@@ -6,6 +6,7 @@ import {
   WIDE_ENOUGH_FOR_A_PANEL,
 } from "@/components/layout/DetailAside";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { COMPARE_PARAM } from "@/hooks/useRecordComparison";
 import { useRowSelection } from "@/hooks/useRowSelection";
 import RecordDetails, {
   RecordMapName,
@@ -43,8 +44,11 @@ export function RecordPanel({
  * in a dialog otherwise. Both read the selection from the query string, so
  * neither needs anything passed down from the list that made it.
  */
+// Closing the record ends whatever it was being compared with.
+const CLEARS_COMPARISON = [COMPARE_PARAM];
+
 export default function RecordAside() {
-  const selection = useRowSelection("record");
+  const selection = useRowSelection("record", { clears: CLEARS_COMPARISON });
   const wide = useMediaQuery(WIDE_ENOUGH_FOR_A_PANEL);
 
   return wide ? (
