@@ -534,6 +534,38 @@ type QueryRoot {
 		"""
 		last: Int,		sort: UnorderedRecordSort,		filter: RecordsFilter
 	): RankedRecordConnection!
+	"""
+	Returns the history of the records of a player on a map.
+
+	Unlike the other records connections, it isn't limited to the personal best of the
+	player: it also returns the records they made before and after it.
+	"""
+	recordsHistory(
+		"""
+		The login of the player
+		"""
+		login: String!,
+		"""
+		The UID of the map
+		"""
+		mapUid: String!,
+		"""
+		Cursor to fetch records after (for forward pagination)
+		"""
+		after: String,
+		"""
+		Cursor to fetch records before (for backward pagination)
+		"""
+		before: String,
+		"""
+		Number of records to fetch (default: 50, max: 100)
+		"""
+		first: Int,
+		"""
+		Number of records to fetch from the end (for backward pagination)
+		"""
+		last: Int,		sort: UnorderedRecordSort
+	): RecordConnection!
 }
 
 type RankedRecord {
@@ -572,6 +604,56 @@ type RankedRecordEdge {
 	The item at the end of the edge
 	"""
 	node: RankedRecord!
+	"""
+	A cursor for use in pagination
+	"""
+	cursor: String!
+}
+
+type Record {
+	id: Int!
+	"""
+	Whether this record is the current personal best of the player on the map.
+	"""
+	isPb: Boolean!
+	map: Map!
+	player: Player!
+	cpsTimes: [CheckpointTime!]!
+	time: Int!
+	respawnCount: Int!
+	"""
+	The amount of tries saved with this record, if any.
+
+	Old and recent records may not have it.
+	"""
+	tryCount: Int
+	recordDate: DateTime!
+	flags: Int!
+}
+
+type RecordConnection {
+	"""
+	Information to aid in pagination.
+	"""
+	pageInfo: PageInfo!
+	"""
+	A list of edges.
+	"""
+	edges: [RecordEdge!]!
+	"""
+	A list of nodes.
+	"""
+	nodes: [Record!]!
+}
+
+"""
+An edge in a connection.
+"""
+type RecordEdge {
+	"""
+	The item at the end of the edge
+	"""
+	node: Record!
 	"""
 	A cursor for use in pagination
 	"""
