@@ -4,9 +4,9 @@ import { Suspense } from "react";
 import type { MapInfoFragment } from "@/app/__generated__/graphql";
 import PageShell from "@/components/layout/PageShell";
 import PageTitle from "@/components/layout/PageTitle";
-import WithRecordAside from "@/components/records/WithRecordAside";
+import WithDetailAside from "@/components/layout/WithDetailAside";
 import MapInfo, { type MapEventContext } from "./MapInfo";
-import MapRecordsPanel from "./MapRecordsPanel";
+import MapRecordsPanel, { MapRecordAside } from "./MapRecordsPanel";
 
 /**
  * A map, its leaderboard, and the details of whichever record is picked.
@@ -42,7 +42,7 @@ export default function MapPage({
       ]}
       selectedMenu={event ? "events" : "maps"}
     >
-      <WithRecordAside centered comparable>
+      <WithDetailAside centered aside={<MapRecordAside />}>
         <div className="flex h-full min-h-0 w-full flex-col gap-2 [--profile-picture-size:56px] sm:[--profile-picture-size:75px] lg:[--profile-picture-size:100px]">
           <MapInfo map={map} recordsAmount={recordsAmount} event={event} />
 
@@ -54,7 +54,7 @@ export default function MapPage({
             />
           </Suspense>
         </div>
-      </WithRecordAside>
+      </WithDetailAside>
     </PageShell>
   );
 }

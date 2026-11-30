@@ -41,8 +41,8 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { useComparableRecordSelection } from "@/hooks/useRecordComparison";
-import { selectableRowProps } from "@/hooks/useRowSelection";
+import { CLEARS_COMPARISON } from "@/hooks/useRecordComparison";
+import { selectableRowProps, useRowSelection } from "@/hooks/useRowSelection";
 import { formatDate, formatFull, parseApiDate } from "@/lib/date";
 
 export const BEST_TIME_HISTORY_FRAGMENT = gql(/* GraphQL */ `
@@ -347,7 +347,8 @@ export default function BestTimeHistory({
   gameId: string;
   event?: { handle: string; editionId: number };
 }) {
-  const selection = useComparableRecordSelection();
+  // No comparison from here: picking a record only ever opens it.
+  const selection = useRowSelection("record", { clears: CLEARS_COMPARISON });
 
   const mapHistory = useQuery(
     GET_MAP_BEST_TIME_HISTORY,
