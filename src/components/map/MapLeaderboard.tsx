@@ -15,6 +15,7 @@ import { SubPanel } from "@/components/layout/Panel";
 import { MedalImg } from "@/components/MedalImg";
 import { MPFormatLink } from "@/components/MPFormat";
 import NoPropagationLink from "@/components/NoPropagationLink";
+import { useSelectedRecord } from "@/components/records/RecordDetails";
 import {
   Leaderboard,
   LeaderboardBody,
@@ -41,7 +42,10 @@ import {
 import Time from "@/components/Time";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { useComparableRecordSelection } from "@/hooks/useRecordComparison";
+import {
+  MAX_COMPARED,
+  useComparableRecordSelection,
+} from "@/hooks/useRecordComparison";
 import { selectableRowProps } from "@/hooks/useRowSelection";
 import { useUrlParams } from "@/hooks/useUrlParams";
 import { readPagination } from "@/lib/pagination";
@@ -240,6 +244,53 @@ const MapRecordRow = memo(function MapRecordRow({
 });
 
 /**
+ * What stands in for the record's dialog while it steps aside on a narrow
+ * screen, so the records to compare with it can be tapped on the list: who
+ * they are being compared with, how many are picked, and the way back.
+ *
+ * Part of the page rather than pinned to the screen: a fixed bar along the
+ * bottom edge would tint Safari's toolbar.
+ */
+function PickingBar({
+  recordId,
+  count,
+  onDone,
+}: {
+  recordId: string;
+  count: number;
+  onDone: () => void;
+}) {
+  const { record } = useSelectedRecord(recordId);
+
+  return (
+    <SubPanel className="shrink-0 flex-row items-center gap-3 bg-selected px-4 py-2">
+      <p className="m-0 min-w-0 flex-1 text-sm">
+        <span className="block truncate">
+          Tap the records to compare with{" "}
+          {record ? (
+            <MPFormatLink
+              component={NoPropagationLink}
+              path={`/player/${record.player.login}`}
+              className="font-bold"
+            >
+              {record.player.name}
+            </MPFormatLink>
+          ) : (
+            "this record"
+          )}
+        </span>
+        <span className="text-xs text-muted-foreground">
+          {count}/{MAX_COMPARED} selected
+        </span>
+      </p>
+      <Button size="sm" onClick={onDone} className="shrink-0 cursor-pointer">
+        Done
+      </Button>
+    </SubPanel>
+  );
+}
+
+/**
  * The records set on a map, and the details of whichever one is picked.
  *
  * An event edition keeps its own records for its own copy of a map, so where
@@ -316,6 +367,14 @@ export default function MapLeaderboard({
 
   return (
     <>
+      {selection.picking && selection.selected && (
+        <PickingBar
+          recordId={selection.selected}
+          count={selection.compared.length}
+          onDone={selection.stopPicking}
+        />
+      )}
+
       <SubPanel className="min-h-0 flex-1">
         <ScrollArea className="min-h-0 flex-1">
           <Leaderboard>

@@ -6,7 +6,10 @@ import {
   WIDE_ENOUGH_FOR_A_PANEL,
 } from "@/components/layout/DetailAside";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { COMPARE_PARAM } from "@/hooks/useRecordComparison";
+import {
+  CLEARS_COMPARISON,
+  usePickingComparison,
+} from "@/hooks/useRecordComparison";
 import { useRowSelection } from "@/hooks/useRowSelection";
 import RecordDetails, {
   RecordMapName,
@@ -44,12 +47,16 @@ export function RecordPanel({
  * in a dialog otherwise. Both read the selection from the query string, so
  * neither needs anything passed down from the list that made it.
  */
-// Closing the record ends whatever it was being compared with.
-const CLEARS_COMPARISON = [COMPARE_PARAM];
-
-export default function RecordAside() {
+/**
+ * `comparable` is for a list whose records can be compared with each other —
+ * a map's leaderboard. On a narrow screen the dialog then offers to step aside
+ * so the records to compare can be picked from the list underneath it.
+ */
+export default function RecordAside({ comparable }: { comparable?: boolean }) {
+  // Closing the record ends whatever it was being compared with.
   const selection = useRowSelection("record", { clears: CLEARS_COMPARISON });
   const wide = useMediaQuery(WIDE_ENOUGH_FOR_A_PANEL);
+  const picking = usePickingComparison();
 
   return wide ? (
     <DetailColumn selected={selection.selected}>
@@ -58,6 +65,11 @@ export default function RecordAside() {
       )}
     </DetailColumn>
   ) : (
-    <RecordDialog recordId={selection.selected} onClose={selection.close} />
+    <RecordDialog
+      recordId={selection.selected}
+      hidden={comparable && picking.picking}
+      onClose={selection.close}
+      onPickComparison={comparable ? picking.start : undefined}
+    />
   );
 }

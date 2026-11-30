@@ -1,7 +1,7 @@
 "use client";
 
 import { skipToken, useQuery } from "@apollo/client/react";
-import { X } from "lucide-react";
+import { GitCompareArrows, Plus, X } from "lucide-react";
 
 import { gql } from "@/app/__generated__";
 import type { GetRecordQuery } from "@/app/__generated__/graphql";
@@ -187,9 +187,15 @@ function StatSkeleton() {
 export default function RecordDetails({
   record,
   error,
+  onPickComparison,
 }: {
   record?: SelectedRecord;
   error?: { message: string };
+  /**
+   * Steps aside to let the records to compare be picked from the list under
+   * the dialog. Only offered where the list can't be reached otherwise.
+   */
+  onPickComparison?: () => void;
 }) {
   const opened = useOpenedPanel();
   const comparison = useComparedRecords(record);
@@ -227,15 +233,28 @@ export default function RecordDetails({
         </div>
       </SubPanel>
 
-      {record && (comparison.records.length > 0 || comparison.pending > 0) && (
-        <RecordComparison
-          record={record}
-          compared={comparison.records}
-          pending={comparison.pending}
-          onRemove={comparison.remove}
-          onClear={comparison.clear}
-        />
-      )}
+      {record &&
+        (comparison.records.length > 0 || comparison.pending > 0 ? (
+          <RecordComparison
+            record={record}
+            compared={comparison.records}
+            pending={comparison.pending}
+            onRemove={comparison.remove}
+            onClear={comparison.clear}
+            onAdd={onPickComparison}
+          />
+        ) : (
+          onPickComparison && (
+            <Button
+              variant="outline"
+              onClick={onPickComparison}
+              className="shrink-0 cursor-pointer"
+            >
+              <GitCompareArrows />
+              Compare with other records
+            </Button>
+          )
+        ))}
 
       <RecordFlags flags={record?.flags} />
 
@@ -322,17 +341,31 @@ function RecordComparison({
   pending,
   onRemove,
   onClear,
+  onAdd,
 }: {
   record: SelectedRecord;
   compared: readonly ComparedRecord[];
   pending: number;
   onRemove: (recordId: string) => void;
   onClear: () => void;
+  onAdd?: () => void;
 }) {
   return (
     <SubPanel className="shrink-0 gap-3 bg-sunken px-3 py-4">
-      <div className="flex items-center justify-between gap-2 px-2">
-        <h3 className="m-0 text-base font-bold">Comparison</h3>
+      <div className="flex items-center gap-2 px-2">
+        <h3 className="m-0 flex-1 text-base font-bold">Comparison</h3>
+        {onAdd && (
+          <Button
+            variant="outline"
+            size="xs"
+            onClick={onAdd}
+            className="cursor-pointer"
+          >
+            {/* At the limit, adding one more drops the oldest: still "Edit". */}
+            {compared.length + pending < MAX_COMPARED ? <Plus /> : null}
+            {compared.length + pending < MAX_COMPARED ? "Add" : "Edit"}
+          </Button>
+        )}
         <Button
           variant="outline"
           size="xs"

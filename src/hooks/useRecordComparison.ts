@@ -2,6 +2,8 @@
 
 import { useCallback } from "react";
 
+import { WIDE_ENOUGH_FOR_A_PANEL } from "@/components/layout/DetailAside";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useRowSelection } from "@/hooks/useRowSelection";
 import { useUrlParams } from "@/hooks/useUrlParams";
 
@@ -66,7 +68,38 @@ export function useRecordComparison() {
   return { compared, toggle, clear };
 }
 
-const CLEARS_COMPARISON = [COMPARE_PARAM];
+/**
+ * Set while the records to compare are being picked on a screen too narrow to
+ * keep the details beside the list: the dialog holding them steps aside so the
+ * list underneath can be reached, and comes back once the picking is done.
+ */
+export const PICKING_PARAM = "picking";
+
+/** What closing the selected record leaves behind: nothing of a comparison. */
+export const CLEARS_COMPARISON = [COMPARE_PARAM, PICKING_PARAM];
+
+/** Whether records are being picked for comparison, on a narrow screen. */
+export function usePickingComparison() {
+  const { searchParams, setParams } = useUrlParams();
+  const wide = useMediaQuery(WIDE_ENOUGH_FOR_A_PANEL);
+
+  const start = useCallback(
+    () => setParams({ [PICKING_PARAM]: "1" }),
+    [setParams],
+  );
+  const stop = useCallback(
+    () => setParams({ [PICKING_PARAM]: undefined }),
+    [setParams],
+  );
+
+  return {
+    // A wide screen keeps the list beside the details: nothing to step aside
+    // for, even if the window was widened halfway through.
+    picking: !wide && searchParams.get(PICKING_PARAM) === "1",
+    start,
+    stop,
+  };
+}
 
 /**
  * Picking rows on a list whose records can be compared with each other, such
@@ -76,6 +109,11 @@ const CLEARS_COMPARISON = [COMPARE_PARAM];
  * stays the same one seen from the other side. Comparing a record while none
  * is selected selects it instead: there is nothing to compare it with yet.
  * Closing the selection ends the comparison along with it.
+ *
+ * While records are being picked for comparison (see `usePickingComparison`),
+ * tapping a row adds it to the comparison or takes it out — the compare
+ * buttons are a small target on a phone — and tapping the selected record
+ * brings its details back.
  */
 export function useComparableRecordSelection() {
   const { setParams } = useUrlParams();
@@ -83,6 +121,7 @@ export function useComparableRecordSelection() {
     clears: CLEARS_COMPARISON,
   });
   const { compared, toggle } = useRecordComparison();
+  const { picking, stop: stopPicking } = usePickingComparison();
   const plainSelect = useRowSelection("record").select;
 
   const select = useCallback(
@@ -91,7 +130,13 @@ export function useComparableRecordSelection() {
       const current = params.get("record");
       const comparedNow = readCompared(params.get(COMPARE_PARAM));
 
-      if (current && current !== value && comparedNow.includes(value)) {
+      if (picking && current) {
+        if (current === value) {
+          stopPicking();
+        } else {
+          toggle(value);
+        }
+      } else if (current && current !== value && comparedNow.includes(value)) {
         setParams({
           record: value,
           [COMPARE_PARAM]: comparedNow
@@ -106,7 +151,7 @@ export function useComparableRecordSelection() {
         plainSelect(value);
       }
     },
-    [close, plainSelect, setParams],
+    [close, picking, plainSelect, setParams, stopPicking, toggle],
   );
 
   const toggleCompared = useCallback(
@@ -127,5 +172,7 @@ export function useComparableRecordSelection() {
     close,
     compared,
     toggleCompared,
+    picking,
+    stopPicking,
   };
 }
