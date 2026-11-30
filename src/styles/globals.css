@@ -82,6 +82,12 @@
      against the panels they sit on. */
   --chart-1: #2f6db8;
   --chart-2: #9c6410;
+  /* The records a selected one is compared with: apart from the two above and
+     from each other, and still 3:1 against the panels. */
+  --chart-3: #13866b;
+  --chart-4: #8146b8;
+  --chart-5: #bf3a6f;
+  --chart-6: #5f7a10;
   /* Backdrop of the chart panels, for ringing a mark that overlaps another. */
   --chart-surface: #ededee;
   --link: #1f5fb0;
@@ -129,6 +135,10 @@
      drawn thin, and has to read where it crosses the subject's bars. */
   --chart-1: #4f8fd9;
   --chart-2: #e0a458;
+  --chart-3: #4cc9a6;
+  --chart-4: #b58ae6;
+  --chart-5: #ec7fae;
+  --chart-6: #a9c95a;
   --chart-surface: #0e0e0e;
   --link: #87b0e9;
   --cta-from: #152a48;
@@ -192,6 +202,10 @@
   --color-time: var(--time);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
   --color-link: var(--link);
   --color-cta-from: var(--cta-from);
   --color-cta-to: var(--cta-to);

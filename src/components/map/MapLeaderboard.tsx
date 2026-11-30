@@ -1,6 +1,7 @@
 "use client";
 
 import { skipToken, useQuery } from "@apollo/client/react";
+import { Check, GitCompareArrows } from "lucide-react";
 import { memo } from "react";
 
 import { gql } from "@/app/__generated__";
@@ -14,6 +15,7 @@ import { SubPanel } from "@/components/layout/Panel";
 import { MedalImg } from "@/components/MedalImg";
 import { MPFormatLink } from "@/components/MPFormat";
 import NoPropagationLink from "@/components/NoPropagationLink";
+import { useSelectedRecord } from "@/components/records/RecordDetails";
 import {
   Leaderboard,
   LeaderboardBody,
@@ -38,8 +40,13 @@ import {
   TableSkeleton,
 } from "@/components/tables/TableStates";
 import Time from "@/components/Time";
+import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { selectableRowProps, useRowSelection } from "@/hooks/useRowSelection";
+import {
+  MAX_COMPARED,
+  useComparableRecordSelection,
+} from "@/hooks/useRecordComparison";
+import { selectableRowProps } from "@/hooks/useRowSelection";
 import { useUrlParams } from "@/hooks/useUrlParams";
 import { readPagination } from "@/lib/pagination";
 import { Medal } from "@/lib/ranked-record";
@@ -102,7 +109,10 @@ const GET_EVENT_MAP_RECORDS = gql(/* GraphQL */ `
   }
 `);
 
-const COLUMNS = 4;
+const COLUMNS = 5;
+
+/** Wide enough for the one icon button that adds a row to the comparison. */
+const COMPARE_COLUMN = "w-9";
 const PAGE_SIZE = 25;
 
 type RecordNode = MapRecordsFragment["nodes"][number];
@@ -169,17 +179,26 @@ function withMedalRows(
  *
  * Picking a row rewrites the query string, which re-renders everything reading
  * it — this table included. Memoised on a record the cache hands back
- * unchanged, only the two rows whose highlight moved are rendered again.
+ * unchanged, only the rows whose highlight moved are rendered again.
  */
 const MapRecordRow = memo(function MapRecordRow({
   record,
   selected,
+  compared,
   select,
+  toggleCompared,
 }: {
   record: RecordNode;
   selected: boolean;
+  compared: boolean;
   select: (value: string) => void;
+  toggleCompared: (value: string) => void;
 }) {
+  const id = String(record.id);
+  const label = compared
+    ? "Remove from the comparison"
+    : "Compare with the selected record";
+
   return (
     <LeaderboardRow
       {...selectableRowProps(String(record.id), selected, select)}
@@ -199,9 +218,77 @@ const MapRecordRow = memo(function MapRecordRow({
       <WideOnlyCell className="text-right">
         <FormattedDate onlyDate>{record.recordDate}</FormattedDate>
       </WideOnlyCell>
+      <LeaderboardCell className="text-center">
+        {/* The selected record is what the others are compared with. */}
+        {!selected && (
+          <Button
+            variant={compared ? "secondary" : "ghost"}
+            size="icon-xs"
+            aria-pressed={compared}
+            aria-label={label}
+            title={label}
+            className="cursor-pointer rounded-full"
+            onClick={(event) => {
+              // The row would select the record as well.
+              event.stopPropagation();
+              toggleCompared(id);
+            }}
+            onKeyDown={(event) => event.stopPropagation()}
+          >
+            {compared ? <Check /> : <GitCompareArrows />}
+          </Button>
+        )}
+      </LeaderboardCell>
     </LeaderboardRow>
   );
 });
+
+/**
+ * What stands in for the record's dialog while it steps aside on a narrow
+ * screen, so the records to compare with it can be tapped on the list: who
+ * they are being compared with, how many are picked, and the way back.
+ *
+ * Part of the page rather than pinned to the screen: a fixed bar along the
+ * bottom edge would tint Safari's toolbar.
+ */
+function PickingBar({
+  recordId,
+  count,
+  onDone,
+}: {
+  recordId: string;
+  count: number;
+  onDone: () => void;
+}) {
+  const { record } = useSelectedRecord(recordId);
+
+  return (
+    <SubPanel className="shrink-0 flex-row items-center gap-3 bg-selected px-4 py-2">
+      <p className="m-0 min-w-0 flex-1 text-sm">
+        <span className="block truncate">
+          Tap the records to compare with{" "}
+          {record ? (
+            <MPFormatLink
+              component={NoPropagationLink}
+              path={`/player/${record.player.login}`}
+              className="font-bold"
+            >
+              {record.player.name}
+            </MPFormatLink>
+          ) : (
+            "this record"
+          )}
+        </span>
+        <span className="text-xs text-muted-foreground">
+          {count}/{MAX_COMPARED} selected
+        </span>
+      </p>
+      <Button size="sm" onClick={onDone} className="shrink-0 cursor-pointer">
+        Done
+      </Button>
+    </SubPanel>
+  );
+}
 
 /**
  * The records set on a map, and the details of whichever one is picked.
@@ -218,7 +305,7 @@ export default function MapLeaderboard({
   event?: { handle: string; editionId: number };
 }) {
   const { searchParams } = useUrlParams();
-  const selection = useRowSelection("record");
+  const selection = useComparableRecordSelection();
 
   // Left alone, the leaderboard comes back best time first, which is what the
   // bare URL shows. Unlike the site-wide records list, a map's records take
@@ -280,6 +367,14 @@ export default function MapLeaderboard({
 
   return (
     <>
+      {selection.picking && selection.selected && (
+        <PickingBar
+          recordId={selection.selected}
+          count={selection.compared.length}
+          onDone={selection.stopPicking}
+        />
+      )}
+
       <SubPanel className="min-h-0 flex-1">
         <ScrollArea className="min-h-0 flex-1">
           <Leaderboard>
@@ -329,6 +424,15 @@ export default function MapLeaderboard({
                     Date
                   </span>
                 </WideOnlyHead>
+                <LeaderboardHead className={COMPARE_COLUMN}>
+                  <span
+                    className="flex justify-center"
+                    title="Compare records"
+                  >
+                    <GitCompareArrows className="size-4" />
+                    <span className="sr-only">Compare</span>
+                  </span>
+                </LeaderboardHead>
               </LeaderboardRow>
             </LeaderboardHeader>
 
@@ -348,7 +452,11 @@ export default function MapLeaderboard({
                       key={`record-${row.record.id}`}
                       record={row.record}
                       selected={String(row.record.id) === selection.selected}
+                      compared={selection.compared.includes(
+                        String(row.record.id),
+                      )}
                       select={selection.select}
+                      toggleCompared={selection.toggleCompared}
                     />
                   ) : (
                     <LeaderboardRow
@@ -365,6 +473,7 @@ export default function MapLeaderboard({
                         <Time>{row.time}</Time>
                       </TimeCell>
                       <WideOnlyCell />
+                      <LeaderboardCell />
                     </LeaderboardRow>
                   ),
                 )}

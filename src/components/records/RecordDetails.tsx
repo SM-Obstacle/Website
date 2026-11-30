@@ -1,6 +1,7 @@
 "use client";
 
-import { useQuery } from "@apollo/client/react";
+import { skipToken, useQuery } from "@apollo/client/react";
+import { GitCompareArrows, Plus, X } from "lucide-react";
 
 import { gql } from "@/app/__generated__";
 import type { GetRecordQuery } from "@/app/__generated__/graphql";
@@ -10,8 +11,14 @@ import { SubPanel } from "@/components/layout/Panel";
 import { MPFormatLink } from "@/components/MPFormat";
 import Stat from "@/components/Stat";
 import Time from "@/components/Time";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import CheckpointsChart from "./CheckpointsChart";
+import { MAX_COMPARED, useRecordComparison } from "@/hooks/useRecordComparison";
+import { parse, toPlainText } from "@/lib/mpformat/mpformat";
+import CheckpointsChart, {
+  type ComparedSeries,
+  formatGap,
+} from "./CheckpointsChart";
 import RecordFlags from "./RecordFlags";
 
 const GET_RECORD = gql(/* GraphQL */ `
@@ -70,6 +77,80 @@ export function useSelectedRecord(recordId: string | null) {
   };
 }
 
+/**
+ * One compared record. Each slot is a hook of its own, called a fixed number of
+ * times: the API reads records one id at a time, and hooks can't be looped
+ * over a list whose length changes.
+ */
+function useComparedSlot(recordId: string | undefined) {
+  const { data, loading } = useQuery(
+    GET_RECORD,
+    recordId ? { variables: { recordId: Number(recordId) } } : skipToken,
+  );
+
+  // A skipped query keeps handing back the last data it had, and one whose id
+  // just changed hands back the previous record until the new one lands: only
+  // the record this slot asks for right now counts, or a record taken out of
+  // the comparison would never leave it.
+  const record =
+    recordId !== undefined && String(data?.record.id) === recordId
+      ? data?.record
+      : undefined;
+
+  return { pending: recordId !== undefined && loading, record };
+}
+
+/** What a compared record is drawn in, in the order they were picked. */
+const COMPARED_COLORS = [
+  "var(--color-chart-3)",
+  "var(--color-chart-4)",
+  "var(--color-chart-5)",
+  "var(--color-chart-6)",
+] as const satisfies { length: typeof MAX_COMPARED };
+
+export type ComparedRecord = {
+  record: SelectedRecord;
+  color: string;
+};
+
+/**
+ * The records the query string compares with `record`. Only those set on the
+ * same map are kept — a comparison across maps means nothing — and never the
+ * record itself, which picking a compared row turns it into.
+ */
+export function useComparedRecords(record?: SelectedRecord) {
+  const { compared, toggle, clear } = useRecordComparison();
+
+  const slots = [
+    useComparedSlot(compared[0]),
+    useComparedSlot(compared[1]),
+    useComparedSlot(compared[2]),
+    useComparedSlot(compared[3]),
+  ];
+
+  const records = record
+    ? slots
+        .map((slot) => slot.record)
+        .filter(
+          (other): other is SelectedRecord =>
+            other !== undefined &&
+            other.id !== record.id &&
+            other.map.id === record.map.id,
+        )
+        .map((other, index) => ({
+          record: other,
+          color: COMPARED_COLORS[index],
+        }))
+    : [];
+
+  return {
+    records,
+    pending: slots.filter((slot) => slot.pending).length,
+    remove: toggle,
+    clear,
+  };
+}
+
 export function RecordPlayerName({ record }: { record?: SelectedRecord }) {
   return record ? (
     <MPFormatLink path={`/player/${record.player.login}`}>
@@ -106,11 +187,18 @@ function StatSkeleton() {
 export default function RecordDetails({
   record,
   error,
+  onPickComparison,
 }: {
   record?: SelectedRecord;
   error?: { message: string };
+  /**
+   * Steps aside to let the records to compare be picked from the list under
+   * the dialog. Only offered where the list can't be reached otherwise.
+   */
+  onPickComparison?: () => void;
 }) {
   const opened = useOpenedPanel();
+  const comparison = useComparedRecords(record);
 
   if (error) {
     return <p className="px-3 pb-2 text-destructive">{error.message}</p>;
@@ -145,6 +233,29 @@ export default function RecordDetails({
         </div>
       </SubPanel>
 
+      {record &&
+        (comparison.records.length > 0 || comparison.pending > 0 ? (
+          <RecordComparison
+            record={record}
+            compared={comparison.records}
+            pending={comparison.pending}
+            onRemove={comparison.remove}
+            onClear={comparison.clear}
+            onAdd={onPickComparison}
+          />
+        ) : (
+          onPickComparison && (
+            <Button
+              variant="outline"
+              onClick={onPickComparison}
+              className="shrink-0 cursor-pointer"
+            >
+              <GitCompareArrows />
+              Compare with other records
+            </Button>
+          )
+        ))}
+
       <RecordFlags flags={record?.flags} />
 
       {record && opened ? (
@@ -152,6 +263,15 @@ export default function RecordDetails({
           <CheckpointsChart
             cpsTimes={record.cpsTimes}
             averageCpsTimes={record.map.averageCpsTimes}
+            recordLabel={toPlainText(parse(record.player.name))}
+            compared={comparison.records.map(
+              ({ record: other, color }): ComparedSeries => ({
+                key: `record-${other.id}`,
+                label: toPlainText(parse(other.player.name)),
+                color,
+                cpsTimes: other.cpsTimes,
+              }),
+            )}
           />
         )
       ) : (
@@ -160,5 +280,119 @@ export default function RecordDetails({
         </SubPanel>
       )}
     </>
+  );
+}
+
+function ComparisonRow({
+  record,
+  color,
+  gap,
+  onRemove,
+}: {
+  record: SelectedRecord;
+  color: string;
+  /** Against the selected record; none for that record itself. */
+  gap?: number;
+  onRemove?: () => void;
+}) {
+  return (
+    <li className="flex items-center gap-2 rounded-inset bg-card px-2.5 py-1.5 text-sm">
+      <span
+        className="size-2.5 shrink-0 rounded-[2px]"
+        style={{ backgroundColor: color }}
+      />
+      <span className="min-w-0 flex-1 truncate">
+        <MPFormatLink path={`/player/${record.player.login}`}>
+          {record.player.name}
+        </MPFormatLink>
+      </span>
+      <code className="shrink-0 font-bold text-time italic">
+        <Time>{record.time}</Time>
+      </code>
+      <code className="w-16 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
+        {gap === undefined ? "" : formatGap(gap)}
+      </code>
+      {onRemove ? (
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          onClick={onRemove}
+          aria-label="Remove from the comparison"
+          title="Remove from the comparison"
+          className="-me-1 shrink-0 cursor-pointer rounded-full"
+        >
+          <X />
+        </Button>
+      ) : (
+        // Keeps the columns lined up with the rows that have a button.
+        <span className="-me-1 size-6 shrink-0" />
+      )}
+    </li>
+  );
+}
+
+/**
+ * The selected record and those it is compared with, side by side: each one's
+ * time and how far it finished from the selected record.
+ */
+function RecordComparison({
+  record,
+  compared,
+  pending,
+  onRemove,
+  onClear,
+  onAdd,
+}: {
+  record: SelectedRecord;
+  compared: readonly ComparedRecord[];
+  pending: number;
+  onRemove: (recordId: string) => void;
+  onClear: () => void;
+  onAdd?: () => void;
+}) {
+  return (
+    <SubPanel className="shrink-0 gap-3 bg-sunken px-3 py-4">
+      <div className="flex items-center gap-2 px-2">
+        <h3 className="m-0 flex-1 text-base font-bold">Comparison</h3>
+        {onAdd && (
+          <Button
+            variant="outline"
+            size="xs"
+            onClick={onAdd}
+            className="cursor-pointer"
+          >
+            {/* At the limit, adding one more drops the oldest: still "Edit". */}
+            {compared.length + pending < MAX_COMPARED ? <Plus /> : null}
+            {compared.length + pending < MAX_COMPARED ? "Add" : "Edit"}
+          </Button>
+        )}
+        <Button
+          variant="outline"
+          size="xs"
+          onClick={onClear}
+          className="cursor-pointer"
+        >
+          Clear
+        </Button>
+      </div>
+
+      <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+        <ComparisonRow record={record} color="var(--color-chart-1)" />
+        {compared.map(({ record: other, color }) => (
+          <ComparisonRow
+            key={other.id}
+            record={other}
+            color={color}
+            gap={other.time - record.time}
+            onRemove={() => onRemove(String(other.id))}
+          />
+        ))}
+        {Array.from({ length: pending }, (_, index) => (
+          <li key={`pending-${index}`}>
+            <Skeleton className="h-9 w-full rounded-inset" />
+          </li>
+        ))}
+      </ul>
+    </SubPanel>
   );
 }
