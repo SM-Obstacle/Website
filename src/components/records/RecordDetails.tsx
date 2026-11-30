@@ -88,7 +88,16 @@ function useComparedSlot(recordId: string | undefined) {
     recordId ? { variables: { recordId: Number(recordId) } } : skipToken,
   );
 
-  return { pending: recordId !== undefined && loading, record: data?.record };
+  // A skipped query keeps handing back the last data it had, and one whose id
+  // just changed hands back the previous record until the new one lands: only
+  // the record this slot asks for right now counts, or a record taken out of
+  // the comparison would never leave it.
+  const record =
+    recordId !== undefined && String(data?.record.id) === recordId
+      ? data?.record
+      : undefined;
+
+  return { pending: recordId !== undefined && loading, record };
 }
 
 /** What a compared record is drawn in, in the order they were picked. */
