@@ -244,6 +244,7 @@ export default function RecordDetails({
           <CheckpointsChart
             cpsTimes={record.cpsTimes}
             averageCpsTimes={record.map.averageCpsTimes}
+            recordLabel={toPlainText(parse(record.player.name))}
             compared={comparison.records.map(
               ({ record: other, color }): ComparedSeries => ({
                 key: `record-${other.id}`,

@@ -178,10 +178,16 @@ export default function CheckpointsChart({
   cpsTimes,
   averageCpsTimes,
   compared: allCompared = [],
+  recordLabel,
 }: {
   cpsTimes: readonly CheckpointTime[];
   averageCpsTimes: readonly CheckpointTime[];
   compared?: readonly ComparedSeries[];
+  /**
+   * Who set this record. "This record" says enough beside the map average,
+   * but not among other players' records, which go by their names.
+   */
+  recordLabel?: string;
 }) {
   // Older records were saved without their checkpoint times: there is nothing
   // of them to draw, which the chart says rather than listing an empty series.
@@ -197,6 +203,10 @@ export default function CheckpointsChart({
 
   const config: ChartConfig = {
     ...BASE_CONFIG,
+    ...(comparing &&
+      recordLabel && {
+        [RECORD]: { ...BASE_CONFIG[RECORD], label: recordLabel },
+      }),
     ...Object.fromEntries(
       compared.map((series) => [
         series.key,
@@ -433,7 +443,8 @@ export default function CheckpointsChart({
 
       {mode === "gap" && (
         <p className="m-0 px-2 text-center text-xs text-muted-foreground">
-          Above the line is behind this record, below it is ahead.
+          Above the line is behind {recordLabel ?? "this record"}, below it
+          is ahead.
         </p>
       )}
     </SubPanel>
