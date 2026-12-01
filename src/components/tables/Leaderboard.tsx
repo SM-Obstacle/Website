@@ -137,8 +137,12 @@ export function TimeCell({
  */
 export const TIME_COLUMN = "w-28 xl:w-36";
 export const DATE_COLUMN = "w-28 xl:w-36";
-/** A rank of up to four digits beside its sort button. */
-export const RANK_COLUMN = "w-20";
+/**
+ * The head's "#" and its sort button (~41px), plus padding, which also fits a
+ * rank of four digits. Any wider and the right-aligned rank drifts away from
+ * the row's start.
+ */
+export const RANK_COLUMN = "w-14";
 
 /** Secondary column, dropped on the narrow layout. */
 export function WideOnlyCell({
