@@ -313,7 +313,9 @@ const HistoryRow = memo(function HistoryRow({
       <TimeCell>
         <Time>{entry.time}</Time>
       </TimeCell>
-      <LeaderboardCell className="text-right font-mono text-sm tabular-nums text-muted-foreground">
+      {/* A gap past a minute (+1:02.345) outgrows the narrow column on a
+          phone at the size it has from `sm` up. */}
+      <LeaderboardCell className="text-right font-mono text-xs tabular-nums text-muted-foreground sm:text-sm">
         {entry.previousTime != null
           ? formatGap(entry.time - entry.previousTime)
           : "—"}
